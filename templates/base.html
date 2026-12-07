@@ -1,0 +1,25 @@
+{% from "_macros.html" import csrf_field with context %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Application Tracker{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="hero"><div class="in">
+  <div><h1>Application Tracker</h1><p>Every application, stage and deadline in one place.</p></div>
+  <nav aria-label="Main">
+    <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Dashboard</a>
+    <a href="{{ url_for('applications') }}" {% if request.endpoint == 'applications' %}aria-current="page"{% endif %}>Applications</a>
+    <a href="{{ url_for('add') }}" class="cta">Add application</a>
+    {% if login_on and session.get('auth') %}<form method="post" action="{{ url_for('logout') }}" class="inline">{{ csrf_field() }}<button class="link">Log out</button></form>{% endif %}
+  </nav>
+</div></header>
+<main class="in">
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}<p class="flash {{ cat }}" role="status">{{ msg }}</p>{% endfor %}
+  {% block body %}{% endblock %}
+</main>
+</body>
+</html>

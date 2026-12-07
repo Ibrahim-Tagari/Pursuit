@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block title %}{{ 'Edit' if mode == 'edit' else 'Add' }} application{% endblock %}
+{% block body %}
+<section class="card narrow">
+  <h2>{{ 'Edit application' if mode == 'edit' else 'Add application' }}</h2>
+  {% if err %}<p class="flash error" role="alert">{{ err }}</p>{% endif %}
+  <form method="post" class="form">{{ csrf_field() }}
+    <label class="full">Job or listing link<span class="row"><input name="link" value="{{ rec.link }}" placeholder="https://"><button class="btn" name="action" value="autofill" formnovalidate>Autofill</button></span>
+      <small>Paste a link and press Autofill to fill in the role, company and deadline when the page shares them.</small></label>
+    <label class="full">Role or program<input name="title" value="{{ rec.title }}" required></label>
+    <label>Organization<input name="org" value="{{ rec.org }}" required></label>
+    <label>Type<select name="type">{% for t in TYPES %}<option {{ 'selected' if rec.type == t }}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Stage<select name="stage">{% for id, l in STAGES %}<option value="{{ id }}" {{ 'selected' if rec.stage == id }}>{{ l }}</option>{% endfor %}</select></label>
+    <label>Priority<select name="priority"><option value="1">Normal</option><option value="2" {{ 'selected' if rec.priority == '2' }}>High</option></select></label>
+    <label>Date applied<input type="date" name="applied" value="{{ rec.applied }}"></label>
+    <label>Deadline<input type="date" name="deadline" value="{{ rec.deadline }}"></label>
+    <label>Contact<input name="contact" value="{{ rec.contact }}"></label>
+    <label class="full">Notes<textarea name="notes">{{ rec.notes }}</textarea></label>
+    <div class="actions"><button class="btn primary" name="action" value="save">Save</button><a class="btn" href="{{ url_for('applications') }}">Cancel</a></div>
+  </form>
+  {% if mode == 'edit' %}
+  <form method="post" action="{{ url_for('delete', app_id=app_id) }}" class="danger-zone">{{ csrf_field() }}
+    <label class="check"><input type="checkbox" required> I want to delete this application</label><button class="btn danger">Delete</button></form>
+  {% endif %}
+</section>
+{% endblock %}

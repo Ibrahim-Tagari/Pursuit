@@ -1,0 +1,242 @@
+"""Data layer: every read, write, filter and statistic goes through pandas here."""
+import io, json, os, threading, uuid
+from urllib.parse import urlparse
+import pandas as pd
+
+STAGES = [("saved", "Saved"), ("applied", "Applied"), ("interview", "Interviewing"), ("offer", "Offer"), ("closed", "Closed")]
+STAGE_IDS = [s[0] for s in STAGES]
+TYPES = ["Job", "Scholarship", "Grant", "Visa", "School", "Other"]
+COLUMNS = ["id", "title", "org", "type", "stage", "priority", "applied", "deadline", "contact", "link", "notes", "source", "created"]
+FORM_COLS = ["title", "org", "type", "stage", "priority", "applied", "deadline", "contact", "link", "notes"]
+LIMITS = {"title": 200, "org": 200, "contact": 200, "link": 2000, "notes": 5000}
+ALIASES = {"role": "title", "position": "title", "organization": "org", "organisation": "org", "company": "org",
+           "url": "link", "date applied": "applied", "applied date": "applied"}
+DATA_PATH = os.environ.get("TRACKER_DATA", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "applications.csv"))
+_lock = threading.Lock()
+
+
+def _today():
+    return pd.Timestamp.today().normalize()
+
+
+def _iso(ts):
+    return ts.strftime("%Y-%m-%d")
+
+
+# ---------- storage ----------
+def load():
+    if not os.path.exists(DATA_PATH):
+        return pd.DataFrame(columns=COLUMNS)
+    df = pd.read_csv(DATA_PATH, dtype=str, keep_default_na=False)  # strings only: no surprise NaN or number coercion
+    for c in COLUMNS:
+        if c not in df:
+            df[c] = ""
+    return df[COLUMNS]
+
+
+def save(df):
+    os.makedirs(os.path.dirname(DATA_PATH), exist_ok=True)
+    tmp = DATA_PATH + ".tmp"
+    df.to_csv(tmp, index=False)
+    os.replace(tmp, DATA_PATH)  # atomic: a crash can't leave a half-written file
+
+
+# ---------- validation ----------
+def _date(s, strict):
+    s = (s or "").strip()
+    if not s:
+        return ""
+    try:
+        return _iso(pd.to_datetime(s, format="%Y-%m-%d"))
+    except (ValueError, TypeError):
+        if strict:
+            raise ValueError("Dates must look like 2026-12-31.")
+        t = pd.to_datetime(s, errors="coerce")
+        return "" if pd.isna(t) else _iso(t)
+
+
+def clean(rec, strict=True):
+    out = {c: str(rec.get(c, "") if rec.get(c) is not None else "").strip() for c in COLUMNS}
+    for k, v in out.items():  # undo the spreadsheet-safety apostrophe added on export
+        if v[:1] == "'" and v[1:2] in ("=", "+", "-", "@"):
+            out[k] = v[1:]
+    for k, n in LIMITS.items():
+        out[k] = out[k][:n]
+    if not out["title"] or not out["org"]:
+        if strict:
+            raise ValueError("Role or program and organization are both required.")
+    stage = out["stage"].lower()
+    if stage not in STAGE_IDS:
+        if strict and out["stage"]:
+            raise ValueError("Unknown stage.")
+        stage = "saved"
+    out["stage"] = stage
+    out["type"] = next((t for t in TYPES if t.lower() == out["type"].lower()), "Other" if out["type"] else "Job")
+    out["priority"] = "2" if out["priority"].lower() in ("2", "high") else "1"
+    out["applied"] = _date(out["applied"], strict)
+    out["deadline"] = _date(out["deadline"], strict)
+    link = out["link"]
+    if link and "://" not in link:
+        link = "https://" + link
+    p = urlparse(link)
+    out["link"] = link if p.scheme in ("http", "https") and p.hostname else ""
+    return out
+
+
+# ---------- create / update / delete ----------
+def add(rec, source="manual"):
+    r = clean(rec)
+    r.update(id=uuid.uuid4().hex[:8], source=source, created=_iso(_today()))
+    if r["stage"] == "applied" and not r["applied"]:
+        r["applied"] = _iso(_today())
+    with _lock:
+        df = load()
+        new = pd.DataFrame([r], columns=COLUMNS)
+        save(new if df.empty else pd.concat([df, new], ignore_index=True))
+    return r["id"]
+
+
+def get(app_id):
+    df = load()
+    hit = df[df["id"] == app_id]
+    return None if hit.empty else hit.iloc[0].to_dict()
+
+
+def update(app_id, rec):
+    r = clean(rec)
+    with _lock:
+        df = load()
+        idx = df.index[df["id"] == app_id]
+        if idx.empty:
+            raise KeyError(app_id)
+        for c in FORM_COLS:
+            df.loc[idx, c] = r[c]
+        save(df)
+
+
+def set_stage(app_id, stage):
+    if stage not in STAGE_IDS:
+        raise ValueError("Unknown stage.")
+    with _lock:
+        df = load()
+        idx = df.index[df["id"] == app_id]
+        if idx.empty:
+            raise KeyError(app_id)
+        df.loc[idx, "stage"] = stage
+        if stage == "applied":
+            blank = idx[df.loc[idx, "applied"] == ""]
+            df.loc[blank, "applied"] = _iso(_today())
+        save(df)
+
+
+def delete(app_id):
+    with _lock:
+        df = load()
+        save(df[df["id"] != app_id])
+
+
+# ---------- import / export ----------
+def parse_upload(name, raw):
+    if name.lower().endswith(".json"):
+        obj = json.loads(raw.decode("utf-8-sig"))
+        rows = obj if isinstance(obj, list) else (obj.get("apps") or obj.get("items") or [])
+        df = pd.DataFrame(rows)
+    else:
+        df = pd.read_csv(io.BytesIO(raw), dtype=str, keep_default_na=False, encoding="utf-8-sig")
+    df.columns = [ALIASES.get(str(c).strip().lower(), str(c).strip().lower()) for c in df.columns]
+    if len(df) > 5000:
+        raise ValueError("Too many rows (limit 5000).")
+    rows = [clean(r, strict=False) for r in df.to_dict("records")]
+    return pd.DataFrame([r for r in rows if r["title"] and r["org"]], columns=COLUMNS)
+
+
+def merge(new):
+    """Add uploaded rows, skipping duplicates by link or by title + organization."""
+    if new.empty:
+        return 0
+    with _lock:
+        df = load()
+        key = lambda d: d["title"].str.lower() + "|" + d["org"].str.lower()
+        new = new.assign(_k=key(new)).drop_duplicates("_k")
+        new = new[~new["_k"].isin(key(df))]
+        new = new[~(new["link"].ne("") & new["link"].isin(df["link"]))].drop(columns="_k")
+        if new.empty:
+            return 0
+        new = new.assign(id=[uuid.uuid4().hex[:8] for _ in range(len(new))], source="import", created=_iso(_today()))
+        save(new[COLUMNS] if df.empty else pd.concat([df, new[COLUMNS]], ignore_index=True))
+        return len(new)
+
+
+def export_csv():
+    safe = lambda v: "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+    return load().map(safe).to_csv(index=False)  # stops spreadsheet formula injection
+
+
+# ---------- querying ----------
+def query(df, q="", stage="", type_="", sort="deadline", desc=False):
+    mask = pd.Series(True, index=df.index)
+    if stage in STAGE_IDS:
+        mask &= df["stage"] == stage
+    if type_ in TYPES:
+        mask &= df["type"] == type_
+    if q:
+        hay = df[["title", "org", "notes", "contact"]].agg(" ".join, axis=1).str.lower()
+        mask &= hay.str.contains(q.lower(), regex=False)
+    out = df[mask]
+    if sort not in ("title", "org", "type", "stage", "applied", "deadline"):
+        sort = "deadline"
+    key = pd.Categorical(out["stage"], categories=STAGE_IDS, ordered=True) if sort == "stage" else out[sort].str.lower()
+    out = out.assign(_k=key, _blank=out[sort] == "")
+    return out.sort_values(["_blank", "_k"], ascending=[True, not desc], kind="stable").drop(columns=["_k", "_blank"])
+
+
+def _due(stage, d):
+    if stage == "closed" or pd.isna(d):
+        return "", ""
+    d = int(d)
+    if d < 0:
+        return f"Overdue {-d}d", "over"
+    if d == 0:
+        return "Due today", "soon"
+    if d <= 7:
+        return f"In {d}d", "soon"
+    return "", ""
+
+
+def decorate(df):
+    """Rows as dicts with a ready-made due label for the templates."""
+    days = (pd.to_datetime(df["deadline"], format="%Y-%m-%d", errors="coerce") - _today()).dt.days
+    rows = df.to_dict("records")
+    for r, d in zip(rows, days):
+        r["due"], r["due_class"] = _due(r["stage"], d)
+    return rows
+
+
+def upcoming(df, n=6):
+    open_ = df[(df["stage"] != "closed") & (df["deadline"] != "")]
+    return decorate(open_.sort_values("deadline").head(n))
+
+
+def latest(df, n=5):
+    return decorate(df[df["applied"] != ""].sort_values("applied", ascending=False).head(n))
+
+
+def stats(df):
+    counts = df["stage"].value_counts().reindex(STAGE_IDS, fill_value=0)
+    types = df["type"].value_counts()
+    applied = pd.to_datetime(df["applied"], format="%Y-%m-%d", errors="coerce").dropna()
+    months = pd.period_range(end=_today().to_period("M"), periods=6, freq="M")
+    monthly = applied.dt.to_period("M").value_counts().reindex(months, fill_value=0).sort_index()
+    days = (pd.to_datetime(df["deadline"], format="%Y-%m-%d", errors="coerce") - _today()).dt.days
+    open_ = df["stage"] != "closed"
+    return {
+        "total": len(df),
+        "active": int(counts[["applied", "interview", "offer"]].sum()),
+        "interviewing": int(counts["interview"]),
+        "offers": int(counts["offer"]),
+        "due_soon": int(((days >= 0) & (days <= 7) & open_).sum()),
+        "overdue": int(((days < 0) & open_).sum()),
+        "stage_counts": [(label, int(counts[sid]), sid) for sid, label in STAGES],
+        "type_counts": [(t, int(n)) for t, n in types.items()],
+        "monthly": [(p.strftime("%b"), int(n)) for p, n in monthly.items()],
+    }

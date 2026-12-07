@@ -1,0 +1,3 @@
+{% macro chip(stage) %}<span class="chip s-{{ stage }}">{{ LABELS.get(stage, stage) }}</span>{% endmacro %}
+{% macro due(r) %}{% if r.due %}<span class="chip due-{{ r.due_class }}">{{ r.due }}</span>{% endif %}{% endmacro %}
+{% macro csrf_field() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}

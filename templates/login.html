@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block body %}
+<section class="card narrow"><h2>Log in</h2>
+  <form method="post" class="form">{{ csrf_field() }}
+    <label class="full">Password<input type="password" name="password" autocomplete="current-password" autofocus required></label>
+    <div class="actions"><button class="btn primary">Log in</button></div></form></section>
+{% endblock %}

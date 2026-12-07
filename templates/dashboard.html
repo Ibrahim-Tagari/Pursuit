@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chip, due with context %}
+{% block body %}
+{% if not s.total %}
+<section class="card empty"><h2>No applications yet</h2>
+  <p>Add your first application, paste a job link to autofill it, or import a CSV/JSON backup.</p>
+  <a class="btn primary" href="{{ url_for('add') }}">Add application</a>
+</section>
+{% else %}
+<section class="kpis">
+  <div class="kpi k1"><b>{{ s.total }}</b><span>Total applications</span></div>
+  <div class="kpi k2"><b>{{ s.active }}</b><span>In progress</span></div>
+  <div class="kpi k3"><b>{{ s.interviewing }}</b><span>Interviewing</span></div>
+  <div class="kpi k4"><b>{{ s.offers }}</b><span>Offers</span></div>
+  <div class="kpi k5"><b>{{ s.due_soon }}</b><span>Due within 7 days</span></div>
+  <div class="kpi k6"><b>{{ s.overdue }}</b><span>Overdue</span></div>
+</section>
+<div class="grid">
+  <section class="card c7"><h2>Pipeline</h2>{% if c_pipe %}<img src="{{ c_pipe }}" alt="Applications by stage">{% endif %}</section>
+  <section class="card c5"><h2>By type</h2>{% if c_type %}<img src="{{ c_type }}" alt="Applications by type">{% endif %}</section>
+  <section class="card c5"><h2>Applied per month</h2>
+    {% if c_month %}<img src="{{ c_month }}" alt="Applications sent per month">{% else %}<p class="muted">Nothing applied in the last six months.</p>{% endif %}</section>
+  <section class="card c7"><h2>Upcoming deadlines</h2>
+    {% for r in upcoming %}<a class="li" href="{{ url_for('edit', app_id=r.id) }}"><span><b>{{ r.title }}</b><small>{{ r.org }} · {{ r.deadline }}</small></span>{{ due(r) }}</a>
+    {% else %}<p class="muted">No deadlines set.</p>{% endfor %}</section>
+  <section class="card c12"><h2>Latest applications</h2>
+    {% for r in latest %}<a class="li" href="{{ url_for('edit', app_id=r.id) }}"><span><b>{{ r.title }}</b><small>{{ r.org }} · applied {{ r.applied }}</small></span>{{ chip(r.stage) }}</a>
+    {% else %}<p class="muted">Nothing applied yet.</p>{% endfor %}</section>
+</div>
+{% endif %}
+{% endblock %}
