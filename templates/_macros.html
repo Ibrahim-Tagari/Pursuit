@@ -1,0 +1,27 @@
+{% macro chip(stage) %}<span class="chip s-{{ stage }}">{{ LABELS.get(stage, stage) }}</span>{% endmacro %}
+{% macro due(r) %}{% if r.due %}<span class="chip due-{{ r.due_class }}">{{ r.due }}</span>{% endif %}{% endmacro %}
+{% macro csrf_field() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+{% macro reminder_row(r, back_to="") %}
+<div class="rem {{ r.state }}">
+  <div class="rem-main"><b>{{ r.title }}</b> <span class="muted">· {{ r.org }}</span>
+    <div class="muted">{{ r.due_local }}{% if r.rel %} · {{ r.rel }}{% endif %}{% if r.note %} · {{ r.note }}{% endif %}{% if r.pushed and r.state != 'done' %} · notification sent{% endif %}</div></div>
+  <div class="rem-act">
+    {% if r.state != 'done' %}
+    <form method="post" action="{{ url_for('reminder_action', rem_id=r.id, action='done') }}" class="inline">{{ csrf_field() }}<input type="hidden" name="back_to" value="{{ back_to }}"><button class="btn small">Done</button></form>
+    <form method="post" action="{{ url_for('reminder_action', rem_id=r.id, action='snooze') }}" class="inline">{{ csrf_field() }}<input type="hidden" name="back_to" value="{{ back_to }}"><input type="hidden" name="preset" value="tomorrow"><button class="btn small">Snooze to tomorrow</button></form>
+    {% endif %}
+    <form method="post" action="{{ url_for('reminder_action', rem_id=r.id, action='delete') }}" class="inline">{{ csrf_field() }}<input type="hidden" name="back_to" value="{{ back_to }}"><button class="btn small danger">Delete</button></form>
+  </div>
+</div>
+{% endmacro %}
+{% macro reminder_form(app_id="", apps=none, back_to="") %}
+<form method="post" action="{{ url_for('reminder_add') }}" class="form rem-form">{{ csrf_field() }}
+  <input type="hidden" name="back_to" value="{{ back_to }}">
+  {% if apps is not none %}<label class="full">Application<select name="app_id" required>{% for a in apps %}<option value="{{ a.id }}">{{ a.title }} · {{ a.org }}</option>{% endfor %}</select></label>
+  {% else %}<input type="hidden" name="app_id" value="{{ app_id }}">{% endif %}
+  <label>Remind me<select name="preset">{% for v, l in PRESETS %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+  <label>Or pick a date and time<input type="datetime-local" name="when"></label>
+  <label class="full">Note (optional)<input name="note" maxlength="300" placeholder="e.g. Email the recruiter for an update"></label>
+  <div class="actions"><button class="btn primary">Set reminder</button></div>
+</form>
+{% endmacro %}

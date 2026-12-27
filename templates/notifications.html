@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Notifications · Pursuit{% endblock %}
+{% block body %}
+<section class="card narrow" id="push-root" data-key="{{ key }}">
+  <h2>Push notifications</h2>
+  <p>Get a notification on this device when a reminder is due, even if the app's tab is closed.</p>
+  <p id="push-status" class="flash" role="status">Checking this browser...</p>
+  <div class="actions">
+    <button class="btn primary" id="enable" hidden>Turn on notifications</button>
+    <button class="btn" id="test" hidden>Send a test</button>
+    <button class="btn danger" id="disable" hidden>Turn off for this browser</button>
+  </div>
+  <h3 class="sub">Good to know</h3>
+  <ul class="notes">
+    <li>{{ count }} device{{ '' if count == 1 else 's' }} currently subscribed. Turn it on separately in each browser or phone you use.</li>
+    <li>Notifications are sent by this app's server, so it has to be running when a reminder comes due. Anything missed while it was off is sent when it starts again.</li>
+    <li>Your browser needs a secure connection (https), or <code>localhost</code> on your own computer.</li>
+    <li>iPhone and iPad: add this site to your Home Screen first, then open it from there and turn notifications on (iOS 16.4 or later).</li>
+    <li>Reminder times are read in the {{ tz }} time zone.</li>
+  </ul>
+</section>
+{% endblock %}

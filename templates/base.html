@@ -1,0 +1,35 @@
+{% from "_macros.html" import csrf_field with context %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Pursuit{% endblock %}</title>
+<meta name="theme-color" content="#4f46e5">
+<meta name="csrf" content="{{ csrf }}">
+<link rel="icon" href="{{ url_for('static', filename='icons/favicon.ico') }}" sizes="any">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+<link rel="manifest" href="{{ url_for('manifest') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="hero"><div class="in">
+  <div class="brand"><img class="logo" src="{{ url_for('static', filename='icons/icon-48.png') }}" alt="" width="44" height="44">
+    <div><h1>Pursuit</h1><p>Every application, stage and deadline in one place.</p></div></div>
+  <nav aria-label="Main">
+    <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Dashboard</a>
+    <a href="{{ url_for('applications') }}" {% if request.endpoint == 'applications' %}aria-current="page"{% endif %}>Applications</a>
+    <a href="{{ url_for('reminders_page') }}" {% if request.endpoint == 'reminders_page' %}aria-current="page"{% endif %}>Reminders{% if due_n %} <span class="badge">{{ due_n }}</span>{% endif %}</a>
+    <a href="{{ url_for('notifications') }}" {% if request.endpoint == 'notifications' %}aria-current="page"{% endif %}>Notifications</a>
+    <a href="{{ url_for('add') }}" class="cta">Add application</a>
+    {% if login_on and session.get('auth') %}<form method="post" action="{{ url_for('logout') }}" class="inline">{{ csrf_field() }}<button class="link">Log out</button></form>{% endif %}
+  </nav>
+</div></header>
+<main class="in">
+  {% if due_n and request.endpoint not in ('reminders_page', 'login') %}<a class="flash due" href="{{ url_for('reminders_page') }}">{{ due_n }} reminder{{ 's' if due_n != 1 }} due. Review {{ 'them' if due_n != 1 else 'it' }}.</a>{% endif %}
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}<p class="flash {{ cat }}" role="status">{{ msg }}</p>{% endfor %}
+  {% block body %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

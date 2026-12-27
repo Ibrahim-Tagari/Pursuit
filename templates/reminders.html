@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_macros.html" import reminder_row, reminder_form with context %}
+{% block title %}Reminders · Pursuit{% endblock %}
+{% block body %}
+<section class="card"><h2>Due now</h2>
+  {% for r in due %}{{ reminder_row(r) }}{% else %}<p class="muted">Nothing due. You're up to date.</p>{% endfor %}</section>
+<section class="card"><h2>Upcoming</h2>
+  {% for r in upcoming %}{{ reminder_row(r) }}{% else %}<p class="muted">No upcoming reminders.</p>{% endfor %}</section>
+<section class="card"><h2>Set a reminder</h2>
+  {% if apps %}{{ reminder_form(apps=apps) }}{% else %}<p class="muted">Add an application first, then set reminders for it.</p>{% endif %}
+  <p class="muted">Times are in {{ tz }}.
+    {% if pushing %}Due reminders are also sent as notifications to your subscribed devices.{% else %}<a href="{{ url_for('notifications') }}">Turn on notifications</a> to get reminders pushed to this device.{% endif %}</p></section>
+{% if done %}<section class="card"><h2>Recently done</h2>{% for r in done %}{{ reminder_row(r) }}{% endfor %}</section>{% endif %}
+{% endblock %}
