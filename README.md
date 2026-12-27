@@ -64,3 +64,17 @@ pip install pillow
 python tools/make_icons.py tools/logo.png --bg "#1c015a"
 ```
 That writes the favicon, the app icons, the Home Screen icon and the small notification badge into `static/icons/`. `--bg` is the solid colour behind the logo on Home Screen and maskable icons. A square PNG, at least 512 x 512, works best. Reload with Ctrl+F5. To see a new icon on a phone or installed app, remove and re-add the shortcut or reinstall the app.
+
+## Screenshots
+
+<img width="1352" height="633" alt="Pursuit6_redacted" src="https://github.com/user-attachments/assets/ae090856-4399-4222-a95a-17a150d3271d" />
+
+<img width="1360" height="636" alt="Pursuit5_redacted" src="https://github.com/user-attachments/assets/9691b1a8-8741-45ab-b07a-61705f95f04a" />
+
+<img width="1348" height="633" alt="Pursuit4_redacted" src="https://github.com/user-attachments/assets/3343ee8d-b9db-4988-b07d-8a3f7a708303" />
+
+<img width="1342" height="507" alt="Pursuit3_redacted" src="https://github.com/user-attachments/assets/fc126584-58aa-40c7-bea8-e3706ff079e3" />
+
+<img width="1347" height="464" alt="Pursuit2_redacted" src="https://github.com/user-attachments/assets/d043b059-00fd-443f-ad7c-873e04c7fb2d" />
+
+<img width="1348" height="609" alt="Pursuit1_redacted" src="https://github.com/user-attachments/assets/58a9d264-2a37-4a08-832c-00deaf234e3c" />
